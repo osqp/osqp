@@ -143,7 +143,12 @@ typedef struct {
 
   // algorithm information
   OSQPInt   iter;         ///< Number of iterations taken
-  OSQPInt   rho_updates;  ///< Number of rho updates performned
+  /** Number of adaptive rho updates since setup or the last problem-data update.
+   *  The count accumulates across calls to osqp_solve(). Updating the problem
+   *  with osqp_update_data_vec() or osqp_update_data_mat() resets it to zero,
+   *  including when the supplied values are unchanged.
+   */
+  OSQPInt   rho_updates;
   OSQPFloat rho_estimate; ///< Best rho estimate so far from residuals
 
   // timing information
