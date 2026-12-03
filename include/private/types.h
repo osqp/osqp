@@ -256,7 +256,13 @@ struct linsys_solver {
                      const OSQPVectorf* x);
 
 # ifndef OSQP_EMBEDDED_MODE
-  OSQPInt (*adjoint_derivative)(LinSysSolver* self);
+  OSQPInt (*adjoint_derivative)(LinSysSolver**     s,
+                                const OSQPMatrix*  P,
+                                const OSQPMatrix*  G,
+                                const OSQPMatrix*  A_eq,
+                                const OSQPMatrix*  GDiagLambda,
+                                const OSQPVectorf* slacks,
+                                      OSQPVectorf* rhs);
 
   void (*free)(LinSysSolver* self);         ///< free linear system solver (only in desktop version)
 # endif // ifndef OSQP_EMBEDDED_MODE

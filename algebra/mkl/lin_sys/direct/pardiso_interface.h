@@ -19,23 +19,29 @@ struct pardiso {
      * @name Functions
      * @{
      */
-    const char* (*name)(struct pardiso* self);
+    const char* (*name)(LinSysSolver* self);
 
-    OSQPInt (*solve)(struct pardiso* self,
+    OSQPInt (*solve)(LinSysSolver* self,
                      OSQPVectorf*    b,
                      OSQPInt         admm_iter);
 
-    void (*update_settings)(struct pardiso*     self,
+    void (*update_settings)(LinSysSolver*       self,
                             const OSQPSettings* settings);
 
-    void (*warm_start)(struct pardiso*    self,
+    void (*warm_start)(LinSysSolver*      self,
                        const OSQPVectorf* x);
 
-    OSQPInt (*adjoint_derivative)(struct pardiso* self);
+    OSQPInt (*adjoint_derivative)(LinSysSolver**     s,
+                                  const OSQPMatrix*  P,
+                                  const OSQPMatrix*  G,
+                                  const OSQPMatrix*  A_eq,
+                                  const OSQPMatrix*  GDiagLambda,
+                                  const OSQPVectorf* slacks,
+                                        OSQPVectorf* rhs);
 
-    void (*free)(struct pardiso* self);
+    void (*free)(LinSysSolver* self);
 
-    OSQPInt (*update_matrices)(struct pardiso*   self,
+    OSQPInt (*update_matrices)(LinSysSolver*     self,
                                const OSQPMatrix* P,
                                const OSQPInt*    Px_new_idx,
                                OSQPInt           P_new_n,
@@ -43,7 +49,7 @@ struct pardiso {
                                const OSQPInt*    Ax_new_idx,
                                OSQPInt           A_new_n);
 
-    OSQPInt (*update_rho_vec)(struct pardiso*    self,
+    OSQPInt (*update_rho_vec)(LinSysSolver*      self,
                               const OSQPVectorf* rho_vec,
                               OSQPFloat          rho_sc);
 
@@ -102,7 +108,7 @@ struct pardiso {
  * @param  polishing Flag whether we are initializing for polishing or not
  * @return           Exitflag for error (0 if no errors)
  */
-OSQPInt init_linsys_solver_pardiso(pardiso_solver**    sp,
+OSQPInt init_linsys_solver_pardiso(LinSysSolver**      sp,
                                    const OSQPMatrix*   P,
                                    const OSQPMatrix*   A,
                                    const OSQPVectorf*  rho_vec,
@@ -114,37 +120,34 @@ OSQPInt init_linsys_solver_pardiso(pardiso_solver**    sp,
  * Get the user-friendly name of the MKL Pardiso solver.
  * @return The user-friendly name
  */
-const char* name_pardiso(pardiso_solver* s);
+const char* name_pardiso(LinSysSolver* self);
 
 
 /**
  * Solve linear system and store result in b
- * @param  s        Linear system solver structure
+ * @param  self     Linear system solver structure
  * @param  b        Right-hand side
  * @return          Exitflag
  */
-OSQPInt solve_linsys_pardiso(pardiso_solver* s,
+OSQPInt solve_linsys_pardiso(LinSysSolver*   self,
                              OSQPVectorf*    b,
                              OSQPInt         admm_iter);
 
-void update_settings_linsys_solver_pardiso(pardiso_solver* s,
-                                           const OSQPSettings* settings);
-
-void update_settings_linsys_solver_pardiso(pardiso_solver* s,
+void update_settings_linsys_solver_pardiso(LinSysSolver* self,
                                            const OSQPSettings* settings);
 
 
-void warm_start_linsys_solver_pardiso(pardiso_solver*   s,
+void warm_start_linsys_solver_pardiso(LinSysSolver*     self,
                                       const OSQPVectorf* x);
 
 /**
  * Update linear system solver matrices
- * @param  s        Linear system solver structure
+ * @param  self     Linear system solver structure
  * @param  P        Matrix P
  * @param  A        Matrix A
  * @return          Exitflag
  */
-OSQPInt update_linsys_solver_matrices_pardiso(pardiso_solver*   s,
+OSQPInt update_linsys_solver_matrices_pardiso(LinSysSolver*     self,
                                               const OSQPMatrix* P,
                                               const OSQPInt*    Px_new_idx,
                                               OSQPInt           P_new_n,
@@ -155,20 +158,20 @@ OSQPInt update_linsys_solver_matrices_pardiso(pardiso_solver*   s,
 
 /**
  * Update rho parameter in linear system solver structure
- * @param  s        Linear system solver structure
+ * @param  self     Linear system solver structure
  * @param  rho_vec  new rho_vec value
  * @return          exitflag
  */
-OSQPInt update_linsys_solver_rho_vec_pardiso(pardiso_solver*    s,
+OSQPInt update_linsys_solver_rho_vec_pardiso(LinSysSolver*      self,
                                              const OSQPVectorf* rho_vec,
                                              OSQPFloat          rho_sc);
 
 
 /**
  * Free linear system solver
- * @param s linear system solver object
+ * @param self linear system solver object
  */
-void free_linsys_solver_pardiso(pardiso_solver* s);
+void free_linsys_solver_pardiso(LinSysSolver* self);
 
 
 #endif /* PARDISO_INTERFACE_H */

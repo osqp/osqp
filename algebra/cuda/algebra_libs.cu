@@ -91,7 +91,7 @@ OSQPInt osqp_algebra_init_linsys_solver(LinSysSolver**      s,
   switch (settings->linsys_solver) {
   default:
   case OSQP_INDIRECT_SOLVER:
-    retval = init_linsys_solver_cudapcg((cudapcg_solver **)s, P, A, rho_vec, settings, scaled_prim_res, scaled_dual_res, polishing);
+    retval = init_linsys_solver_cudapcg(s, P, A, rho_vec, settings, scaled_prim_res, scaled_dual_res, polishing);
   }
 
   osqp_profiler_sec_pop(OSQP_PROFILER_SEC_LINSYS_INIT);

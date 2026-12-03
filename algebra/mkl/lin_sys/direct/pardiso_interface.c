@@ -17,23 +17,24 @@
 #define PARDISO_SOLVE     (33)
 #define PARDISO_CLEANUP   (-1)
 
-void update_settings_linsys_solver_pardiso(pardiso_solver*     s,
+void update_settings_linsys_solver_pardiso(LinSysSolver*       self,
                                            const OSQPSettings* settings) {
-  OSQP_UnusedVar(s);
+  OSQP_UnusedVar(self);
   OSQP_UnusedVar(settings);
   return;
 }
 
-void warm_start_linsys_solver_pardiso(pardiso_solver*    s,
+void warm_start_linsys_solver_pardiso(LinSysSolver*      self,
                                       const OSQPVectorf* x) {
   // Warm starting not used by direct solvers
-  OSQP_UnusedVar(s);
+  OSQP_UnusedVar(self);
   OSQP_UnusedVar(x);
   return;
 }
 
 // Free LDL Factorization structure
-void free_linsys_solver_pardiso(pardiso_solver* s) {
+void free_linsys_solver_pardiso(LinSysSolver* self) {
+  pardiso_solver* s = (pardiso_solver*)self;
   if (s) {
 
     // Free pardiso solver using internal function
@@ -64,7 +65,7 @@ void free_linsys_solver_pardiso(pardiso_solver* s) {
 
 
 // Initialize factorization structure
-OSQPInt init_linsys_solver_pardiso(pardiso_solver**    sp,
+OSQPInt init_linsys_solver_pardiso(LinSysSolver**      sp,
                                    const OSQPMatrix*   P,
                                    const OSQPMatrix*   A,
                                    const OSQPVectorf*  rho_vec,
@@ -81,7 +82,7 @@ OSQPInt init_linsys_solver_pardiso(pardiso_solver**    sp,
 
   // Allocate private structure to store KKT factorization
   pardiso_solver *s = c_calloc(1, sizeof(pardiso_solver));
-  *sp = s;
+  *sp = (LinSysSolver*)s;
 
   // Size of KKT
   n = P->csc->n;
@@ -155,7 +156,7 @@ OSQPInt init_linsys_solver_pardiso(pardiso_solver**    sp,
   // Check if matrix has been created
   if (!(s->KKT)) {
 	  c_eprint("Error in forming KKT matrix");
-    free_linsys_solver_pardiso(s);
+    free_linsys_solver_pardiso((LinSysSolver*)s);
     return OSQP_LINSYS_SOLVER_INIT_ERROR;
   } else {
     // Adjust indexing for Pardiso
@@ -214,7 +215,7 @@ OSQPInt init_linsys_solver_pardiso(pardiso_solver**    sp,
 
   if ( s->error != 0 ){
     c_eprint("Error during symbolic factorization: %d", (int)s->error);
-    free_linsys_solver_pardiso(s);
+    free_linsys_solver_pardiso((LinSysSolver*)s);
     *sp = OSQP_NULL;
     return OSQP_LINSYS_SOLVER_INIT_ERROR;
   }
@@ -229,7 +230,7 @@ OSQPInt init_linsys_solver_pardiso(pardiso_solver**    sp,
   
   if ( s->error ){
     c_eprint("Error during numerical factorization: %d", (int)s->error);
-    free_linsys_solver_pardiso(s);
+    free_linsys_solver_pardiso((LinSysSolver*)s);
     *sp = OSQP_NULL;
     return OSQP_LINSYS_SOLVER_INIT_ERROR;
   }
@@ -242,19 +243,20 @@ OSQPInt init_linsys_solver_pardiso(pardiso_solver**    sp,
   return 0;
 }
 
-const char* name_pardiso(pardiso_solver* s) {
-  OSQP_UnusedVar(s);
+const char* name_pardiso(LinSysSolver* self) {
+  OSQP_UnusedVar(self);
 
   return "Pardiso";
 }
 
 // Returns solution to linear system  Ax = b with solution stored in b
-OSQPInt solve_linsys_pardiso(pardiso_solver* s,
+OSQPInt solve_linsys_pardiso(LinSysSolver*   self,
                              OSQPVectorf*    b,
                              OSQPInt         admm_iter) {
   // Direct solver doesn't care about the ADMM iteration
   OSQP_UnusedVar(admm_iter);
 
+  pardiso_solver* s = (pardiso_solver*)self;
   OSQPInt    j;
   OSQPInt    n  = s->n;
   OSQPInt    m  = s->m;
@@ -300,7 +302,7 @@ OSQPInt solve_linsys_pardiso(pardiso_solver* s,
 }
 
 // Update solver structure with new P and A
-OSQPInt update_linsys_solver_matrices_pardiso(pardiso_solver*   s,
+OSQPInt update_linsys_solver_matrices_pardiso(LinSysSolver*     self,
                                               const OSQPMatrix* P,
                                               const OSQPInt*    Px_new_idx,
                                               OSQPInt           P_new_n,
@@ -308,6 +310,7 @@ OSQPInt update_linsys_solver_matrices_pardiso(pardiso_solver*   s,
                                               const OSQPInt*    Ax_new_idx,
                                               OSQPInt           A_new_n) {
 
+  pardiso_solver* s = (pardiso_solver*)self;
   // Update KKT matrix with new P
   update_KKT_P(s->KKT, P->csc, Px_new_idx, P_new_n, s->PtoKKT, s->sigma, 1);
 
@@ -327,10 +330,11 @@ OSQPInt update_linsys_solver_matrices_pardiso(pardiso_solver*   s,
 }
 
 
-OSQPInt update_linsys_solver_rho_vec_pardiso(pardiso_solver*    s,
+OSQPInt update_linsys_solver_rho_vec_pardiso(LinSysSolver*      self,
                                              const OSQPVectorf* rho_vec,
                                              OSQPFloat          rho_sc) {
 
+  pardiso_solver* s = (pardiso_solver*)self;
   OSQPInt    i;
   OSQPInt    m = s->m;
   OSQPFloat* rhov;

@@ -36,23 +36,29 @@ typedef struct cudapcg_solver_ {
    * @name Functions
    * @{
    */
-  const char* (*name)(struct cudapcg_solver_* self);
+  const char* (*name)(LinSysSolver* self);
 
-  OSQPInt (*solve)(struct cudapcg_solver_* self,
+  OSQPInt (*solve)(LinSysSolver*           self,
                           OSQPVectorf*     b,
                           OSQPInt          admm_iter);
 
-  void (*update_settings)(struct cudapcg_solver_* self,
+  void (*update_settings)(LinSysSolver*           self,
                           const  OSQPSettings*    settings);
 
-  void (*warm_start)(struct cudapcg_solver_* self,
+  void (*warm_start)(LinSysSolver*           self,
                      const  OSQPVectorf*     x);
 
-  OSQPInt (*adjoint_derivative)(struct cudapcg_solver_* self);
+  OSQPInt (*adjoint_derivative)(LinSysSolver**     s,
+                                const OSQPMatrix*  P,
+                                const OSQPMatrix*  G,
+                                const OSQPMatrix*  A_eq,
+                                const OSQPMatrix*  GDiagLambda,
+                                const OSQPVectorf* slacks,
+                                      OSQPVectorf* rhs);
 
-  void (*free)(struct cudapcg_solver_* self);
+  void (*free)(LinSysSolver* self);
 
-  OSQPInt (*update_matrices)(struct cudapcg_solver_* self,
+  OSQPInt (*update_matrices)(LinSysSolver*           self,
                              const  OSQPMatrix*      P,
                              const  OSQPInt*         Px_new_idx,
                                     OSQPInt          P_new_n,
@@ -60,7 +66,7 @@ typedef struct cudapcg_solver_ {
                              const  OSQPInt*         Ax_new_idx,
                                     OSQPInt          A_new_n);
 
-  OSQPInt (*update_rho_vec)(struct cudapcg_solver_* self,
+  OSQPInt (*update_rho_vec)(LinSysSolver*           self,
                             const  OSQPVectorf*     rho_vec,
                                    OSQPFloat        rho_sc);
 
@@ -145,7 +151,7 @@ typedef struct cudapcg_solver_ {
 extern "C" {
 #endif
 
-OSQPInt init_linsys_solver_cudapcg(cudapcg_solver**    sp,
+OSQPInt init_linsys_solver_cudapcg(LinSysSolver**      sp,
                                    const OSQPMatrix*   P,
                                    const OSQPMatrix*   A,
                                    const OSQPVectorf*  rho_vec,
@@ -162,22 +168,22 @@ OSQPInt init_linsys_solver_cudapcg(cudapcg_solver**    sp,
  * Get the user-friendly name of the PCG solver.
  * @return The user-friendly name
  */
-const char* name_cudapcg(cudapcg_solver* s);
+const char* name_cudapcg(LinSysSolver* self);
 
 
-OSQPInt solve_linsys_cudapcg(cudapcg_solver* s,
+OSQPInt solve_linsys_cudapcg(LinSysSolver*   self,
                              OSQPVectorf*    b,
                              OSQPInt         admm_iter);
 
-void update_settings_linsys_solver_cudapcg(cudapcg_solver*     s,
+void update_settings_linsys_solver_cudapcg(LinSysSolver*       self,
                                            const OSQPSettings* settings);
 
-void warm_start_linsys_solver_cudapcg(cudapcg_solver*    s,
+void warm_start_linsys_solver_cudapcg(LinSysSolver*      self,
                                       const OSQPVectorf* x);
 
-void free_linsys_solver_cudapcg(cudapcg_solver* s);
+void free_linsys_solver_cudapcg(LinSysSolver* self);
 
-OSQPInt update_linsys_solver_matrices_cudapcg(cudapcg_solver*   s,
+OSQPInt update_linsys_solver_matrices_cudapcg(LinSysSolver*     self,
                                               const OSQPMatrix* P,
                                               const OSQPInt*    Px_new_idx,
                                               OSQPInt           P_new_n,
@@ -185,7 +191,7 @@ OSQPInt update_linsys_solver_matrices_cudapcg(cudapcg_solver*   s,
                                               const OSQPInt*    Ax_new_idx,
                                               OSQPInt           A_new_n);
 
-OSQPInt update_linsys_solver_rho_vec_cudapcg(cudapcg_solver*    s,
+OSQPInt update_linsys_solver_rho_vec_cudapcg(LinSysSolver*      self,
                                              const OSQPVectorf* rho_vec,
                                              OSQPFloat          rho_sc);
 
