@@ -80,7 +80,7 @@ void cg_update_precond(mklcg_solver* s) {
 }
 
 
-OSQPInt init_linsys_mklcg(mklcg_solver**     sp,
+OSQPInt init_linsys_mklcg(LinSysSolver**     sp,
                           const OSQPMatrix*  P,
                           const OSQPMatrix*  A,
                           const OSQPVectorf* rho_vec,
@@ -93,7 +93,7 @@ OSQPInt init_linsys_mklcg(mklcg_solver**     sp,
   OSQPInt n = P->csc->n;
   MKL_INT status;
   mklcg_solver* s = (mklcg_solver *)c_malloc(sizeof(mklcg_solver));
-  *sp = s;
+  *sp = (LinSysSolver*)s;
 
   //Just hold on to pointers to the problem
   //data, no copies or processing required
@@ -120,6 +120,7 @@ OSQPInt init_linsys_mklcg(mklcg_solver**     sp,
   s->name            = &name_mklcg;
   s->solve           = &solve_linsys_mklcg;
   s->warm_start      = &warm_start_linys_mklcg;
+  s->adjoint_derivative = OSQP_NULL;
   s->free            = &free_linsys_mklcg;
   s->update_matrices = &update_matrices_linsys_mklcg;
   s->update_rho_vec  = &update_rho_linsys_mklcg;
@@ -184,7 +185,8 @@ OSQPInt init_linsys_mklcg(mklcg_solver**     sp,
 }
 
 
-const char* name_mklcg(mklcg_solver* s) {
+const char* name_mklcg(LinSysSolver* self) {
+  mklcg_solver* s = (mklcg_solver*)self;
     switch(s->precond_type) {
   case OSQP_NO_PRECONDITIONER:
     return "MKL RCI Conjugate Gradient - No preconditioner";
@@ -196,10 +198,11 @@ const char* name_mklcg(mklcg_solver* s) {
 }
 
 
-OSQPInt solve_linsys_mklcg(mklcg_solver* s,
+OSQPInt solve_linsys_mklcg(LinSysSolver* self,
                            OSQPVectorf*  b,
                            OSQPInt       admm_iter) {
 
+  mklcg_solver* s = (mklcg_solver*)self;
   MKL_INT   rci_request = 1;
   MKL_INT   mkln        = s->n;
   OSQPFloat rhs_norm    = 0.0;
@@ -295,9 +298,10 @@ OSQPInt solve_linsys_mklcg(mklcg_solver* s,
 }
 
 
-void update_settings_linsys_solver_mklcg(struct mklcg_solver_* s,
+void update_settings_linsys_solver_mklcg(LinSysSolver*         self,
                                          const OSQPSettings*   settings) {
 
+  mklcg_solver* s = (mklcg_solver*)self;
   MKL_INT mkln = s->n;
   MKL_INT rci_request = 1;
 
@@ -328,7 +332,7 @@ void update_settings_linsys_solver_mklcg(struct mklcg_solver_* s,
 }
 
 
-void warm_start_linys_mklcg(struct mklcg_solver_* self,
+void warm_start_linys_mklcg(LinSysSolver*         self,
                             const OSQPVectorf*    x) {
   // TODO: Warm starting!
   OSQP_UnusedVar(self);
@@ -337,13 +341,14 @@ void warm_start_linys_mklcg(struct mklcg_solver_* self,
 }
 
 
-OSQPInt update_matrices_linsys_mklcg(mklcg_solver*     s,
+OSQPInt update_matrices_linsys_mklcg(LinSysSolver*     self,
                                      const OSQPMatrix* P,
                                      const OSQPInt*    Px_new_idx,
                                      OSQPInt           P_new_n,
                                      const OSQPMatrix* A,
                                      const OSQPInt*    Ax_new_idx,
                                      OSQPInt           A_new_n) {
+  mklcg_solver* s = (mklcg_solver*)self;
   /* The MKL solver holds pointers to the matrices A and P, so it already has
      access to the updated matrices at this point. The only task remaining is to
      recompute the preconditioner */
@@ -361,9 +366,10 @@ OSQPInt update_matrices_linsys_mklcg(mklcg_solver*     s,
 }
 
 
-OSQPInt update_rho_linsys_mklcg(mklcg_solver*    s,
+OSQPInt update_rho_linsys_mklcg(LinSysSolver*      self,
                               const OSQPVectorf* rho_vec,
                               OSQPFloat          rho_sc) {
+  mklcg_solver* s = (mklcg_solver*)self;
   OSQPVectorf_copy(s->rho_vec, rho_vec);
 
   // Update the preconditioner (rho-only update)
@@ -373,8 +379,9 @@ OSQPInt update_rho_linsys_mklcg(mklcg_solver*    s,
 }
 
 
-void free_linsys_mklcg(mklcg_solver* s) {
+void free_linsys_mklcg(LinSysSolver* self) {
 
+  mklcg_solver* s = (mklcg_solver*)self;
   if (s->tmp) {
     OSQPVectorf_free(s->tmp);
     OSQPVectorf_free(s->rho_vec);

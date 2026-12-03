@@ -15,20 +15,26 @@ typedef struct mklcg_solver_ {
    * @name Functions
    * @{
    */
-  const char* (*name)(struct mklcg_solver_* self);
-  OSQPInt (*solve)(struct mklcg_solver_* self, OSQPVectorf* b, OSQPInt admm_iter);
-  void    (*update_settings)(struct mklcg_solver_* self, const OSQPSettings* settings);
-  void    (*warm_start)(struct mklcg_solver_* self, const OSQPVectorf* x);
-  OSQPInt (*adjoint_derivative)(struct mklcg_solver_* self);
-  void    (*free)(struct mklcg_solver_* self);
-  OSQPInt (*update_matrices)(struct mklcg_solver_* self,
+  const char* (*name)(LinSysSolver* self);
+  OSQPInt (*solve)(LinSysSolver* self, OSQPVectorf* b, OSQPInt admm_iter);
+  void    (*update_settings)(LinSysSolver* self, const OSQPSettings* settings);
+  void    (*warm_start)(LinSysSolver* self, const OSQPVectorf* x);
+  OSQPInt (*adjoint_derivative)(LinSysSolver**     s,
+                                const OSQPMatrix*  P,
+                                const OSQPMatrix*  G,
+                                const OSQPMatrix*  A_eq,
+                                const OSQPMatrix*  GDiagLambda,
+                                const OSQPVectorf* slacks,
+                                      OSQPVectorf* rhs);
+  void    (*free)(LinSysSolver* self);
+  OSQPInt (*update_matrices)(LinSysSolver* self,
                              const  OSQPMatrix*    P,
                              const  OSQPInt*       Px_new_idx,
                                     OSQPInt        P_new_n,
                              const  OSQPMatrix*    A,
                              const  OSQPInt*       Ax_new_idx,
                                     OSQPInt        A_new_n);
-  OSQPInt (*update_rho_vec)(struct mklcg_solver_* self,
+  OSQPInt (*update_rho_vec)(LinSysSolver* self,
                             const OSQPVectorf* rho_vec,
                                   OSQPFloat    rho_sc);
 
@@ -112,7 +118,7 @@ typedef struct mklcg_solver_ {
  * @param polish          Flag whether we are initializing for polish or not
  * @return                Exitflag for error (0 if no errors)
  */
-OSQPInt init_linsys_mklcg(mklcg_solver**     sp,
+OSQPInt init_linsys_mklcg(LinSysSolver**     sp,
                           const OSQPMatrix*  P,
                           const OSQPMatrix*  A,
                           const OSQPVectorf* rho_vec,
@@ -126,34 +132,34 @@ OSQPInt init_linsys_mklcg(mklcg_solver**     sp,
  * Get the user-friendly name of the MKL CG solver.
  * @return The user-friendly name
  */
-const char* name_mklcg(mklcg_solver* s);
+const char* name_mklcg(LinSysSolver* self);
 
 
 /**
  * Solve linear system and store result in b
- * @param  s        Linear system solver structure
+ * @param  self     Linear system solver structure
  * @param  b        Right-hand side
  * @return          Exitflag
  */
-OSQPInt solve_linsys_mklcg(mklcg_solver* s, OSQPVectorf* b, OSQPInt admm_iter);
+OSQPInt solve_linsys_mklcg(LinSysSolver* self, OSQPVectorf* b, OSQPInt admm_iter);
 
 
-void update_settings_linsys_solver_mklcg(mklcg_solver*      s,
+void update_settings_linsys_solver_mklcg(LinSysSolver*       self,
                                          const OSQPSettings* settings);
 
 
-void warm_start_linys_mklcg(mklcg_solver*      s,
+void warm_start_linys_mklcg(LinSysSolver*      self,
                             const OSQPVectorf* x);
 
 
 /**
  * Update linear system solver matrices
- * @param  s        Linear system solver structure
+ * @param  self     Linear system solver structure
  * @param  P        Matrix P
  * @param  A        Matrix A
  * @return          Exitflag
  */
-OSQPInt update_matrices_linsys_mklcg(mklcg_solver* s,
+OSQPInt update_matrices_linsys_mklcg(LinSysSolver*     self,
                                      const OSQPMatrix* P,
                                      const OSQPInt*    Px_new_idx,
                                      OSQPInt           P_new_n,
@@ -164,20 +170,20 @@ OSQPInt update_matrices_linsys_mklcg(mklcg_solver* s,
 
 /**
  * Update rho parameter in linear system solver structure
- * @param  s        Linear system solver structure
+ * @param  self     Linear system solver structure
  * @param  rho_vec  new rho_vec value
  * @return          exitflag
  */
-OSQPInt update_rho_linsys_mklcg(mklcg_solver* s,
+OSQPInt update_rho_linsys_mklcg(LinSysSolver*      self,
                                 const OSQPVectorf* rho_vec,
                                 OSQPFloat rho_sc);
 
 
 /**
  * Free linear system solver
- * @param s linear system solver object
+ * @param self linear system solver object
  */
-void free_linsys_mklcg(mklcg_solver* s);
+void free_linsys_mklcg(LinSysSolver* self);
 
 
 #endif /* ifndef MKL_CG_INTERFACE_H */

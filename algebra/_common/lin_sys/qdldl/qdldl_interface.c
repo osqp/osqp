@@ -20,18 +20,18 @@
 #define STRINGIZE(x) STRINGIZE_(x)
 
 
-void update_settings_linsys_solver_qdldl(qdldl_solver*       s,
+void update_settings_linsys_solver_qdldl(LinSysSolver*       self,
                                          const OSQPSettings* settings) {
     /* No settings to update */
-    OSQP_UnusedVar(s);
+    OSQP_UnusedVar(self);
     OSQP_UnusedVar(settings);
     return;
 }
 
-void warm_start_linsys_solver_qdldl(qdldl_solver*      s,
+void warm_start_linsys_solver_qdldl(LinSysSolver*      self,
                                     const OSQPVectorf* x) {
     /* Warm starting not used by direct solvers */
-    OSQP_UnusedVar(s);
+    OSQP_UnusedVar(self);
     OSQP_UnusedVar(x);
     return;
 }
@@ -39,7 +39,8 @@ void warm_start_linsys_solver_qdldl(qdldl_solver*      s,
 #ifndef OSQP_EMBEDDED_MODE
 
 // Free LDL Factorization structure
-void free_linsys_solver_qdldl(qdldl_solver* s) {
+void free_linsys_solver_qdldl(LinSysSolver* self) {
+    qdldl_solver* s = (qdldl_solver*)self;
     if (s) {
         if (s->L) {
             if (s->L->p) c_free(s->L->p);
@@ -213,7 +214,7 @@ static OSQPInt permute_KKT(OSQPCscMatrix** KKT,
 
 
 // Initialize LDL Factorization structure
-OSQPInt init_linsys_solver_qdldl(qdldl_solver**      sp,
+OSQPInt init_linsys_solver_qdldl(LinSysSolver**      sp,
                                  const OSQPMatrix*   P,
                                  const OSQPMatrix*   A,
                                  const OSQPVectorf*  rho_vec,
@@ -230,7 +231,7 @@ OSQPInt init_linsys_solver_qdldl(qdldl_solver**      sp,
 
     // Allocate private structure to store KKT factorization
     qdldl_solver* s = c_calloc(1, sizeof(qdldl_solver));
-    *sp = s;
+    *sp = (LinSysSolver*)s;
 
     // Size of KKT
     n = P->csc->n;
@@ -355,7 +356,7 @@ OSQPInt init_linsys_solver_qdldl(qdldl_solver**      sp,
     // Check if matrix has been created
     if (!KKT_temp){
         c_eprint("Error forming and permuting KKT matrix");
-        free_linsys_solver_qdldl(s);
+        free_linsys_solver_qdldl((LinSysSolver*)s);
         *sp = OSQP_NULL;
         return OSQP_LINSYS_SOLVER_INIT_ERROR;
     }
@@ -363,7 +364,7 @@ OSQPInt init_linsys_solver_qdldl(qdldl_solver**      sp,
     // Factorize the KKT matrix
     if (LDL_factor(KKT_temp, s, n) < 0) {
         csc_spfree(KKT_temp);
-        free_linsys_solver_qdldl(s);
+        free_linsys_solver_qdldl((LinSysSolver*)s);
         *sp = OSQP_NULL;
         return OSQP_NONCVX_ERROR;
     }
@@ -383,8 +384,8 @@ OSQPInt init_linsys_solver_qdldl(qdldl_solver**      sp,
 
 #endif  // OSQP_EMBEDDED_MODE
 
-const char* name_qdldl(qdldl_solver* s) {
-    OSQP_UnusedVar(s);
+const char* name_qdldl(LinSysSolver* self) {
+    OSQP_UnusedVar(self);
 
     return "QDLDL v" STRINGIZE(QDLDL_VERSION_MAJOR) "." STRINGIZE(QDLDL_VERSION_MINOR) "." STRINGIZE(QDLDL_VERSION_PATCH);
 }
@@ -415,10 +416,11 @@ static void LDLSolve(OSQPFloat*           x,
 }
 
 
-OSQPInt solve_linsys_qdldl(qdldl_solver* s,
+OSQPInt solve_linsys_qdldl(LinSysSolver* self,
                            OSQPVectorf*  b,
                            OSQPInt       admm_iter) {
 
+  qdldl_solver* s = (qdldl_solver*)self;
   OSQPInt    j;
   OSQPInt    n = s->n;
   OSQPInt    m = s->m;
@@ -465,7 +467,7 @@ OSQPInt solve_linsys_qdldl(qdldl_solver* s,
 #if OSQP_EMBEDDED_MODE != 1
 
 // Update private structure with new P and A
-OSQPInt update_linsys_solver_matrices_qdldl(qdldl_solver*     s,
+OSQPInt update_linsys_solver_matrices_qdldl(LinSysSolver*     self,
                                             const OSQPMatrix* P,
                                             const OSQPInt*    Px_new_idx,
                                             OSQPInt           P_new_n,
@@ -473,6 +475,7 @@ OSQPInt update_linsys_solver_matrices_qdldl(qdldl_solver*     s,
                                             const OSQPInt*    Ax_new_idx,
                                             OSQPInt           A_new_n) {
 
+    qdldl_solver* s = (qdldl_solver*)self;
     OSQPInt pos_D_count;
 
     // Update KKT matrix with new P
@@ -493,10 +496,11 @@ OSQPInt update_linsys_solver_matrices_qdldl(qdldl_solver*     s,
 }
 
 
-OSQPInt update_linsys_solver_rho_vec_qdldl(qdldl_solver*      s,
+OSQPInt update_linsys_solver_rho_vec_qdldl(LinSysSolver*      self,
                                            const OSQPVectorf* rho_vec,
                                            OSQPFloat          rho_sc) {
 
+    qdldl_solver* s = (qdldl_solver*)self;
     OSQPInt i;
     OSQPInt retval = 0;
     OSQPInt m = s->m;
@@ -694,7 +698,7 @@ static void _adj_assemble_csc(OSQPCscMatrix*     D,
 
 }
 
-OSQPInt adjoint_derivative_qdldl(qdldl_solver**     s,
+OSQPInt adjoint_derivative_qdldl(LinSysSolver**     s,
                                  const OSQPMatrix*  P_full,
                                  const OSQPMatrix*  G,
                                  const OSQPMatrix*  A_eq,

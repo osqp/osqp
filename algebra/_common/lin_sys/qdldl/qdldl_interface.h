@@ -22,20 +22,20 @@ struct qdldl {
      * @name Functions
      * @{
      */
-    const char* (*name)(struct qdldl* s);
+    const char* (*name)(LinSysSolver* self);
 
-    OSQPInt (*solve)(struct qdldl*       self,
+    OSQPInt (*solve)(LinSysSolver*       self,
                             OSQPVectorf* b,
                             OSQPInt      admm_iter);
 
-    void (*update_settings)(struct qdldl*        self,
+    void (*update_settings)(LinSysSolver*        self,
                             const  OSQPSettings* settings);
 
-    void (*warm_start)(struct qdldl*       self,
+    void (*warm_start)(LinSysSolver*       self,
                        const  OSQPVectorf* x);
 
 #ifndef OSQP_EMBEDDED_MODE
-    OSQPInt (*adjoint_derivative)(qdldl_solver**     s,
+    OSQPInt (*adjoint_derivative)(LinSysSolver**     s,
                                   const OSQPMatrix*  P,
                                   const OSQPMatrix*  G,
                                   const OSQPMatrix*  A_eq,
@@ -43,12 +43,12 @@ struct qdldl {
                                   const OSQPVectorf* slacks,
                                         OSQPVectorf* rhs);
 
-    void (*free)(struct qdldl* self); ///< Free workspace (only if desktop)
+    void (*free)(LinSysSolver* self); ///< Free workspace (only if desktop)
 #endif
 
     // This used only in non embedded or embedded 2 version
 #if OSQP_EMBEDDED_MODE != 1
-    OSQPInt (*update_matrices)(struct qdldl*      self,
+    OSQPInt (*update_matrices)(LinSysSolver*      self,
                                const  OSQPMatrix* P,
                                const  OSQPInt*    Px_new_idx,
                                       OSQPInt     P_new_n,
@@ -56,7 +56,7 @@ struct qdldl {
                                const  OSQPInt*    Ax_new_idx,
                                       OSQPInt     A_new_n);   ///< Update solver matrices
 
-    OSQPInt (*update_rho_vec)(struct qdldl*       self,
+    OSQPInt (*update_rho_vec)(LinSysSolver*       self,
                               const  OSQPVectorf* rho_vec,
                                      OSQPFloat    rho_sc);    ///< Update rho_vec parameter
 #endif
@@ -117,7 +117,7 @@ struct qdldl {
  * @param  polishing Flag whether we are initializing for polishing or not
  * @return           Exitflag for error (0 if no errors)
  */
-OSQPInt init_linsys_solver_qdldl(qdldl_solver**      sp,
+OSQPInt init_linsys_solver_qdldl(LinSysSolver**      sp,
                                  const OSQPMatrix*   P,
                                  const OSQPMatrix*   A,
                                  const OSQPVectorf*  rho_vec,
@@ -128,30 +128,30 @@ OSQPInt init_linsys_solver_qdldl(qdldl_solver**      sp,
  * Get the user-friendly name of the QDLDL solver.
  * @return The user-friendly name
  */
-const char* name_qdldl(qdldl_solver* s);
+const char* name_qdldl(LinSysSolver* self);
 
 /**
  * Solve linear system and store result in b
- * @param  s        Linear system solver structure
+ * @param  self     Linear system solver structure
  * @param  b        Right-hand side
  * @return          Exitflag
  */
-OSQPInt solve_linsys_qdldl(qdldl_solver* s,
+OSQPInt solve_linsys_qdldl(LinSysSolver* self,
                            OSQPVectorf*  b,
                            OSQPInt       admm_iter);
 
 
-void update_settings_linsys_solver_qdldl(qdldl_solver*       s,
+void update_settings_linsys_solver_qdldl(LinSysSolver*       self,
                                          const OSQPSettings* settings);
 
-void warm_start_linsys_solver_qdldl(qdldl_solver*      s,
+void warm_start_linsys_solver_qdldl(LinSysSolver*      self,
                                     const OSQPVectorf* x);
 
 
 #if OSQP_EMBEDDED_MODE != 1
 /**
  * Update linear system solver matrices
- * @param  s          Linear system solver structure
+ * @param  self       Linear system solver structure
  * @param  P          Matrix P
  * @param  Px_new_idx elements of P to update,
  * @param  P_new_n    number of elements to update
@@ -160,7 +160,7 @@ void warm_start_linsys_solver_qdldl(qdldl_solver*      s,
  * @param  A_new_n    number of elements to update
  * @return            Exitflag
  */
-OSQPInt update_linsys_solver_matrices_qdldl(qdldl_solver*     s,
+OSQPInt update_linsys_solver_matrices_qdldl(LinSysSolver*     self,
                                             const OSQPMatrix* P,
                                             const OSQPInt*    Px_new_idx,
                                             OSQPInt           P_new_n,
@@ -173,11 +173,11 @@ OSQPInt update_linsys_solver_matrices_qdldl(qdldl_solver*     s,
 
 /**
  * Update rho_vec parameter in linear system solver structure
- * @param  s        Linear system solver structure
+ * @param  self     Linear system solver structure
  * @param  rho_vec  new rho_vec value
  * @return          exitflag
  */
-OSQPInt update_linsys_solver_rho_vec_qdldl(qdldl_solver*      s,
+OSQPInt update_linsys_solver_rho_vec_qdldl(LinSysSolver*      self,
                                            const OSQPVectorf* rho_vec,
                                            OSQPFloat          rho_sc);
 
@@ -186,11 +186,11 @@ OSQPInt update_linsys_solver_rho_vec_qdldl(qdldl_solver*      s,
 #ifndef OSQP_EMBEDDED_MODE
 /**
  * Free linear system solver
- * @param s linear system solver object
+ * @param self linear system solver object
  */
-void free_linsys_solver_qdldl(qdldl_solver* s);
+void free_linsys_solver_qdldl(LinSysSolver* self);
 
-OSQPInt adjoint_derivative_qdldl(qdldl_solver**     s,
+OSQPInt adjoint_derivative_qdldl(LinSysSolver**     s,
                                  const OSQPMatrix*  P,
                                  const OSQPMatrix*  G,
                                  const OSQPMatrix*  A_eq,

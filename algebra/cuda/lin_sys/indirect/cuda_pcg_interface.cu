@@ -96,7 +96,7 @@ static void compute_rhs(cudapcg_solver* s,
  *                              API Functions                                  *
  *******************************************************************************/
 
-OSQPInt init_linsys_solver_cudapcg(cudapcg_solver**    sp,
+OSQPInt init_linsys_solver_cudapcg(LinSysSolver**      sp,
                                    const OSQPMatrix*   P,
                                    const OSQPMatrix*   A,
                                    const OSQPVectorf*  rho_vec,
@@ -110,7 +110,7 @@ OSQPInt init_linsys_solver_cudapcg(cudapcg_solver**    sp,
 
   /* Allocate linsys solver structure */
   cudapcg_solver *s = (cudapcg_solver *)c_calloc(1, sizeof(cudapcg_solver));
-  *sp = s;
+  *sp = (LinSysSolver*)s;
 
   /* Assign type and the number of threads */
   s->type     = OSQP_INDIRECT_SOLVER;
@@ -214,7 +214,8 @@ OSQPInt init_linsys_solver_cudapcg(cudapcg_solver**    sp,
 }
 
 
-const char* name_cudapcg(cudapcg_solver* s) {
+const char* name_cudapcg(LinSysSolver* self) {
+  cudapcg_solver* s = (cudapcg_solver*)self;
   switch(s->precond_type) {
   case OSQP_NO_PRECONDITIONER:
     return "CUDA Conjugate Gradient - No preconditioner";
@@ -226,10 +227,11 @@ const char* name_cudapcg(cudapcg_solver* s) {
 }
 
 
-OSQPInt solve_linsys_cudapcg(cudapcg_solver* s,
+OSQPInt solve_linsys_cudapcg(LinSysSolver*   self,
                              OSQPVectorf*    b,
                              OSQPInt         admm_iter) {
 
+  cudapcg_solver* s = (cudapcg_solver*)self;
   OSQPInt   pcg_iters;
   OSQPFloat eps;
 
@@ -273,9 +275,10 @@ OSQPInt solve_linsys_cudapcg(cudapcg_solver* s,
 }
 
 
-void update_settings_linsys_solver_cudapcg(cudapcg_solver*     s,
+void update_settings_linsys_solver_cudapcg(LinSysSolver*       self,
                                            const OSQPSettings* settings) {
 
+  cudapcg_solver* s = (cudapcg_solver*)self;
   s->max_iter            = settings->cg_max_iter;
   s->reduction_threshold = settings->cg_tol_reduction;
   s->tol_fraction        = settings->cg_tol_fraction;
@@ -289,15 +292,17 @@ void update_settings_linsys_solver_cudapcg(cudapcg_solver*     s,
 }
 
 
-void warm_start_linsys_solver_cudapcg(cudapcg_solver*    s,
+void warm_start_linsys_solver_cudapcg(LinSysSolver*      self,
                                       const OSQPVectorf* x) {
 
+  cudapcg_solver* s = (cudapcg_solver*)self;
   cuda_vec_copy_d2d(s->d_x, x->d_val, x->length);
 }
 
 
-void free_linsys_solver_cudapcg(cudapcg_solver* s) {
+void free_linsys_solver_cudapcg(LinSysSolver* self) {
 
+  cudapcg_solver* s = (cudapcg_solver*)self;
   if (s) {
     /* Dense vector descriptors for PCG iterates */
     cuda_vec_destroy(s->vecx);
@@ -334,13 +339,14 @@ void free_linsys_solver_cudapcg(cudapcg_solver* s) {
 }
 
 
-OSQPInt update_linsys_solver_matrices_cudapcg(cudapcg_solver*   s,
+OSQPInt update_linsys_solver_matrices_cudapcg(LinSysSolver*     self,
                                               const OSQPMatrix* P,
                                               const OSQPInt*    Px_new_idx,
                                               OSQPInt           P_new_n,
                                               const OSQPMatrix* A,
                                               const OSQPInt*    Ax_new_idx,
                                               OSQPInt           A_new_n) {
+  cudapcg_solver* s = (cudapcg_solver*)self;
   /* The CUDA solver holds pointers to the matrices A and P, so it already has
      access to the updated matrices at this point. The only task remaining is to
      recompute the preconditioner */
@@ -349,9 +355,10 @@ OSQPInt update_linsys_solver_matrices_cudapcg(cudapcg_solver*   s,
 }
 
 
-OSQPInt update_linsys_solver_rho_vec_cudapcg(cudapcg_solver*    s,
+OSQPInt update_linsys_solver_rho_vec_cudapcg(LinSysSolver*      self,
                                              const OSQPVectorf* rho_vec,
                                              OSQPFloat          rho_sc) {
+  cudapcg_solver* s = (cudapcg_solver*)self;
   /* The CUDA solver holds pointers to the rho vector, so it already has access
      to the updated vector at this point. The only task remaining is to
      recompute the preconditioner */

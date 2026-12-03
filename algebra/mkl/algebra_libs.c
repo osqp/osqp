@@ -79,11 +79,11 @@ OSQPInt osqp_algebra_init_linsys_solver(LinSysSolver**      s,
     switch (settings->linsys_solver) {
     default:
     case OSQP_DIRECT_SOLVER:
-        retval = init_linsys_solver_pardiso((pardiso_solver **)s, P, A, rho_vec, settings, polishing);
+        retval = init_linsys_solver_pardiso(s, P, A, rho_vec, settings, polishing);
         break;
 
     case OSQP_INDIRECT_SOLVER:
-        retval = init_linsys_mklcg((mklcg_solver **) s,
+        retval = init_linsys_mklcg(s,
                                     P, A, rho_vec,
                                     settings,
                                     scaled_prim_res,

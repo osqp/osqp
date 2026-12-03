@@ -70,7 +70,7 @@ OSQPInt osqp_algebra_init_linsys_solver(LinSysSolver**      s,
   switch (settings->linsys_solver) {
   default:
   case OSQP_DIRECT_SOLVER:
-    retval = init_linsys_solver_qdldl((qdldl_solver **)s, P, A, rho_vec, settings, polishing);
+    retval = init_linsys_solver_qdldl(s, P, A, rho_vec, settings, polishing);
   }
 
   osqp_profiler_sec_pop(OSQP_PROFILER_SEC_LINSYS_INIT);
@@ -88,7 +88,7 @@ OSQPInt adjoint_derivative_linsys_solver(LinSysSolver**      s,
 
   OSQP_UnusedVar(settings);
 
-  return adjoint_derivative_qdldl((qdldl_solver **)s, P, G, A_eq, GDiagLambda, slacks, rhs);
+  return adjoint_derivative_qdldl(s, P, G, A_eq, GDiagLambda, slacks, rhs);
 }
 
 #endif
