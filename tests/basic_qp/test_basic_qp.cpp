@@ -939,6 +939,43 @@ TEST_CASE_METHOD(basic_qp_test_fixture, "Basic QP: Time limit", "[solve][qp]")
   mu_assert("Basic QP test time limit: Error in timed out solver status!",
 	    solver->info->status_val == OSQP_TIME_LIMIT_REACHED);
 }
+TEST_CASE_METHOD(basic_qp_test_fixture, "Basic QP: Timeout counts the completed iteration", "[solve][qp]")
+{
+  OSQPInt indices[] = {0};
+  OSQPInt pointers[] = {0, 1};
+  OSQPFloat values[] = {1.0};
+  OSQPFloat q[] = {-1.0};
+  OSQPFloat l[] = {0.0};
+  OSQPFloat u[] = {0.25};
+  OSQPCscMatrix P;
+  OSQPCscMatrix A;
+  OSQPCscMatrix_set_data(&P, 1, 1, 1, values, indices, pointers);
+  OSQPCscMatrix_set_data(&A, 1, 1, 1, values, indices, pointers);
+
+  osqp_set_default_settings(settings.get());
+  settings->scaling = 0;
+  settings->warm_starting = 0;
+  settings->polishing = 0;
+  settings->adaptive_rho = OSQP_ADAPTIVE_RHO_UPDATE_DISABLED;
+  settings->alpha = 1.0;
+  settings->rho = 0.125;
+  settings->sigma = 0.125;
+  settings->eps_abs = 1e-6;
+  settings->eps_rel = 1e-6;
+  settings->max_iter = 1;
+  settings->check_termination = 4;
+  settings->check_dualgap = 0;
+  settings->verbose = 0;
+  settings->time_limit = 1e-12;
+
+  REQUIRE(osqp_setup(&tmpSolver, &P, q, &A, l, u, 1, 1, settings.get()) == 0);
+  solver.reset(tmpSolver);
+  REQUIRE(osqp_solve(solver.get()) == 0);
+  CHECK(solver->info->status_val == OSQP_TIME_LIMIT_REACHED);
+  CHECK(solver->info->iter == 1);
+  CHECK(c_absval(solver->solution->x[0] - 0.8) < TESTS_TOL);
+}
+
 #endif // OSQP_ENABLE_PROFILING
 
 

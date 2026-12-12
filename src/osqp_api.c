@@ -750,6 +750,7 @@ osqp_profiler_sec_push(OSQP_PROFILER_SEC_OPT_SOLVE);
     if (settings->time_limit &&
         (temp_run_time >= settings->time_limit)) {
       update_status(solver->info, OSQP_TIME_LIMIT_REACHED);
+      can_check_termination = 0;
 # ifdef OSQP_ENABLE_PRINTING
 
       if (settings->verbose) c_print("run time limit reached\n");
@@ -902,6 +903,9 @@ osqp_profiler_sec_push(OSQP_PROFILER_SEC_OPT_SOLVE);
 #endif /* ifdef OSQP_ENABLE_PRINTING */
   }        // End of ADMM for loop
 
+  // The loop counter advances past the final step only at the iteration limit.
+  iter = c_min(iter, max_iter);
+
 
   // Update information and check termination condition if it hasn't been done
   // during last iteration (max_iter reached or check_termination disabled)
@@ -912,12 +916,12 @@ osqp_profiler_sec_push(OSQP_PROFILER_SEC_OPT_SOLVE);
     if (!can_print) {
       // Update info only if it hasn't been updated before for printing
       // reasons
-      update_info(solver, iter - 1, 0);
+      update_info(solver, iter, 0);
     }
 #else /* ifdef OSQP_ENABLE_PRINTING */
 
     // If no printing is enabled, update info directly
-    update_info(solver, iter - 1, 0);
+    update_info(solver, iter, 0);
 #endif /* ifdef OSQP_ENABLE_PRINTING */
 
 #ifdef OSQP_ENABLE_PRINTING
