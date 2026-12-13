@@ -28,6 +28,10 @@ Main solver data types
 .. doxygenstruct:: OSQPInfo
    :members:
 
+``rel_kkt_error`` is the maximum of the primal residual, dual residual, and
+signed duality gap. The duality-gap termination check uses the magnitude of
+the gap.
+
 .. doxygenstruct:: OSQPSolution
    :members:
 
