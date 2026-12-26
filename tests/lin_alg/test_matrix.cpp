@@ -333,3 +333,132 @@ TEST_CASE("Matrix: Operations", "[matrix][operation]")  {
     "Linear algebra tests: error in matrix operation, max norm over rows",
     OSQPVectorf_norm_inf_diff(refv.get(), resultv.get()) < TESTS_TOL);
 }
+
+TEST_CASE("Matrix: Symmetric upper-triangular infinity norms", "[matrix][operation]") {
+  lin_alg_sols_data_ptr data{generate_problem_lin_alg_sols_data()};
+
+  SECTION("Generated symmetric matrix") {
+    OSQPInt n = data->test_mat_extr_triu_n;
+    OSQPMatrix_ptr Pu{OSQPMatrix_new_from_csc(data->test_mat_extr_triu_Pu, 1)};
+    OSQPVectorf_ptr ref{OSQPVectorf_new(data->test_mat_extr_triu_P_inf_norm_cols, n)};
+    OSQPVectorf_ptr col_norm{OSQPVectorf_malloc(n)};
+    OSQPVectorf_ptr row_norm{OSQPVectorf_malloc(n)};
+
+    OSQPMatrix_col_norm_inf(Pu.get(), col_norm.get());
+    mu_assert(
+      "Linear algebra tests: error in symmetric triu max norm over columns",
+      OSQPVectorf_norm_inf_diff(ref.get(), col_norm.get()) < TESTS_TOL);
+
+    OSQPMatrix_row_norm_inf(Pu.get(), row_norm.get());
+    mu_assert(
+      "Linear algebra tests: error in symmetric triu max norm over rows",
+      OSQPVectorf_norm_inf_diff(ref.get(), row_norm.get()) < TESTS_TOL);
+  }
+
+  SECTION("Off-diagonal entries dominate column norms") {
+    // Full matrix: [[1, 10], [10, 101]] -> norms [10, 101]
+    OSQPFloat P_x[3] = { 1.0, 10.0, 101.0 };
+    OSQPInt   P_i[3] = { 0, 0, 1 };
+    OSQPInt   P_p[3] = { 0, 1, 3 };
+    OSQPCscMatrix P_csc;
+    OSQPCscMatrix_set_data(&P_csc, 2, 2, 3, P_x, P_i, P_p);
+
+    OSQPFloat expected_P[2] = { 10.0, 101.0 };
+    OSQPMatrix_ptr  P{OSQPMatrix_new_from_csc(&P_csc, 1)};
+    OSQPVectorf_ptr ref{OSQPVectorf_new(expected_P, 2)};
+    OSQPVectorf_ptr res{OSQPVectorf_malloc(2)};
+
+    OSQPMatrix_col_norm_inf(P.get(), res.get());
+    mu_assert(
+      "Linear algebra tests: col_norm_inf ignored lower triangle of symmetric matrix",
+      OSQPVectorf_norm_inf_diff(ref.get(), res.get()) < TESTS_TOL);
+
+    OSQPMatrix_row_norm_inf(P.get(), res.get());
+    mu_assert(
+      "Linear algebra tests: row_norm_inf error on symmetric matrix",
+      OSQPVectorf_norm_inf_diff(ref.get(), res.get()) < TESTS_TOL);
+
+    // Swapped order: [[101, 10], [10, 1]] -> norms [101, 10]
+    OSQPFloat Ps_x[3] = { 101.0, 10.0, 1.0 };
+    OSQPCscMatrix Ps_csc;
+    OSQPCscMatrix_set_data(&Ps_csc, 2, 2, 3, Ps_x, P_i, P_p);
+
+    OSQPFloat expected_Ps[2] = { 101.0, 10.0 };
+    OSQPMatrix_ptr  Ps{OSQPMatrix_new_from_csc(&Ps_csc, 1)};
+    OSQPVectorf_ptr refs{OSQPVectorf_new(expected_Ps, 2)};
+
+    OSQPMatrix_col_norm_inf(Ps.get(), res.get());
+    mu_assert(
+      "Linear algebra tests: col_norm_inf error on permuted symmetric matrix",
+      OSQPVectorf_norm_inf_diff(refs.get(), res.get()) < TESTS_TOL);
+
+    // Column 0 has no stored upper-triangular entries; negative off-diagonals dominate:
+    // Full matrix: [[0, -15, 0], [-15, 2, -20], [0, -20, 3]] -> norms [15, 20, 20]
+    OSQPFloat M_x[4] = { -15.0, 2.0, -20.0, 3.0 };
+    OSQPInt   M_i[4] = { 0, 1, 1, 2 };
+    OSQPInt   M_p[4] = { 0, 0, 2, 4 };
+    OSQPCscMatrix M_csc;
+    OSQPCscMatrix_set_data(&M_csc, 3, 3, 4, M_x, M_i, M_p);
+
+    OSQPFloat expected_M[3] = { 15.0, 20.0, 20.0 };
+    OSQPMatrix_ptr  M{OSQPMatrix_new_from_csc(&M_csc, 1)};
+    OSQPVectorf_ptr refM{OSQPVectorf_new(expected_M, 3)};
+    OSQPVectorf_ptr resM{OSQPVectorf_malloc(3)};
+
+    OSQPMatrix_col_norm_inf(M.get(), resM.get());
+    mu_assert(
+      "Linear algebra tests: col_norm_inf error with empty stored column and negative off-diagonals",
+      OSQPVectorf_norm_inf_diff(refM.get(), resM.get()) < TESTS_TOL);
+
+    OSQPMatrix_row_norm_inf(M.get(), resM.get());
+    mu_assert(
+      "Linear algebra tests: row_norm_inf error with empty stored column and negative off-diagonals",
+      OSQPVectorf_norm_inf_diff(refM.get(), resM.get()) < TESTS_TOL);
+  }
+
+  SECTION("Diagonal-only, zero column, and empty symmetric matrices") {
+    // Zero row/col 1 with off-diagonal (0, 2) = -7:
+    // Full matrix: [[2, 0, -7], [0, 0, 0], [-7, 0, 4]] -> norms [7, 0, 7]
+    OSQPFloat Z_x[3] = { 2.0, -7.0, 4.0 };
+    OSQPInt   Z_i[3] = { 0, 0, 2 };
+    OSQPInt   Z_p[4] = { 0, 1, 1, 3 };
+    OSQPCscMatrix Z_csc;
+    OSQPCscMatrix_set_data(&Z_csc, 3, 3, 3, Z_x, Z_i, Z_p);
+
+    OSQPFloat expected_Z[3] = { 7.0, 0.0, 7.0 };
+    OSQPMatrix_ptr  Z{OSQPMatrix_new_from_csc(&Z_csc, 1)};
+    OSQPVectorf_ptr refZ{OSQPVectorf_new(expected_Z, 3)};
+    OSQPVectorf_ptr resZ{OSQPVectorf_malloc(3)};
+
+    OSQPMatrix_col_norm_inf(Z.get(), resZ.get());
+    mu_assert(
+      "Linear algebra tests: col_norm_inf error with zero column",
+      OSQPVectorf_norm_inf_diff(refZ.get(), resZ.get()) < TESTS_TOL);
+
+    // Diagonal-only symmetric matrix: [[-3, 0], [0, 5]] -> norms [3, 5]
+    OSQPFloat D_x[2] = { -3.0, 5.0 };
+    OSQPInt   D_i[2] = { 0, 1 };
+    OSQPInt   D_p[3] = { 0, 1, 2 };
+    OSQPCscMatrix D_csc;
+    OSQPCscMatrix_set_data(&D_csc, 2, 2, 2, D_x, D_i, D_p);
+
+    OSQPFloat expected_D[2] = { 3.0, 5.0 };
+    OSQPMatrix_ptr  D{OSQPMatrix_new_from_csc(&D_csc, 1)};
+    OSQPVectorf_ptr refD{OSQPVectorf_new(expected_D, 2)};
+    OSQPVectorf_ptr resD{OSQPVectorf_malloc(2)};
+
+    OSQPMatrix_col_norm_inf(D.get(), resD.get());
+    mu_assert(
+      "Linear algebra tests: col_norm_inf error on diagonal symmetric matrix",
+      OSQPVectorf_norm_inf_diff(refD.get(), resD.get()) < TESTS_TOL);
+
+    // Empty (all-zero) symmetric matrix -> norms [0, 0]
+    OSQPMatrix_ptr  E{OSQPMatrix_new_from_csc(data->test_mat_no_entries, 1)};
+    OSQPVectorf_ptr refE{OSQPVectorf_new(data->test_vec_zeros, 2)};
+
+    OSQPMatrix_col_norm_inf(E.get(), resD.get());
+    mu_assert(
+      "Linear algebra tests: col_norm_inf error on empty symmetric matrix",
+      OSQPVectorf_norm_inf_diff(refE.get(), resD.get()) < TESTS_TOL);
+  }
+}

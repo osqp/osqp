@@ -991,3 +991,147 @@ TEST_CASE_METHOD(basic_qp_test_fixture, "Basic QP: Warm start", "[solve][qp][war
     mu_assert("Basic QP test warm start: Warm start error!", solver->info->iter == 1);
   }
 }
+
+TEST_CASE_METHOD(OSQPTestFixture, "Basic QP: Symmetric Ruiz scaling", "[solve][qp][scaling]")
+{
+  OSQPInt exitflag;
+
+  // Original problem: P = [[1, 10], [10, 101]], q = [1, 1], A = I, -1 <= x <= 1
+  OSQPFloat P_x[3] = { 1.0, 10.0, 101.0 };
+  OSQPInt   P_i[3] = { 0, 0, 1 };
+  OSQPInt   P_p[3] = { 0, 1, 3 };
+  OSQPCscMatrix P;
+  OSQPCscMatrix_set_data(&P, 2, 2, 3, P_x, P_i, P_p);
+
+  // Permuted problem with variables swapped: P_swap = [[101, 10], [10, 1]]
+  OSQPFloat P_swap_x[3] = { 101.0, 10.0, 1.0 };
+  OSQPCscMatrix P_swap;
+  OSQPCscMatrix_set_data(&P_swap, 2, 2, 3, P_swap_x, P_i, P_p);
+
+  OSQPFloat A_x[2] = { 1.0, 1.0 };
+  OSQPInt   A_i[2] = { 0, 1 };
+  OSQPInt   A_p[3] = { 0, 1, 2 };
+  OSQPCscMatrix A;
+  OSQPCscMatrix_set_data(&A, 2, 2, 2, A_x, A_i, A_p);
+
+  OSQPFloat q[2] = { 1.0, 1.0 };
+  OSQPFloat l[2] = { -1.0, -1.0 };
+  OSQPFloat u[2] = { 1.0, 1.0 };
+
+  SECTION("Single Ruiz step uses full symmetric P norms") {
+    osqp_set_default_settings(settings.get());
+    settings->device  = deviceNumber;
+    settings->scaling = 1;
+    settings->verbose = 0;
+
+    exitflag = osqp_setup(&tmpSolver, &P, q, &A, l, u, 2, 2, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("Symmetric Ruiz scaling: setup error on original problem", exitflag == 0);
+
+    OSQPFloat D_orig[2];
+    OSQPFloat E_orig[2];
+    OSQPFloat c_orig = solver->work->scaling->c;
+    OSQPVectorf_to_raw(D_orig, solver->work->scaling->D);
+    OSQPVectorf_to_raw(E_orig, solver->work->scaling->E);
+
+    // Analytic 1-step full-KKT Ruiz factors:
+    // col_norm_inf(P) = [10, 101], col_norm_inf(A) = [1, 1], row_norm_inf(A) = [1, 1]
+    // D = [1/sqrt(10), 1/sqrt(101)], E = [1, 1]
+    // col_norm_inf(D P D) = [sqrt(10/101), 1], c = 2 / (1 + sqrt(10/101))
+    OSQPFloat expected_D[2] = {
+      (OSQPFloat)1.0 / c_sqrt((OSQPFloat)10.0),
+      (OSQPFloat)1.0 / c_sqrt((OSQPFloat)101.0)
+    };
+    OSQPFloat expected_E[2] = { 1.0, 1.0 };
+    OSQPFloat expected_c = (OSQPFloat)2.0 / ((OSQPFloat)1.0 + c_sqrt((OSQPFloat)10.0 / (OSQPFloat)101.0));
+
+    mu_assert("Symmetric Ruiz scaling: wrong D vector after 1 step",
+              vec_norm_inf_diff(D_orig, expected_D, 2) < TESTS_TOL);
+    mu_assert("Symmetric Ruiz scaling: wrong E vector after 1 step",
+              vec_norm_inf_diff(E_orig, expected_E, 2) < TESTS_TOL);
+    mu_assert("Symmetric Ruiz scaling: wrong cost scaling c after 1 step",
+              c_absval(c_orig - expected_c) < TESTS_TOL);
+
+    // Setup swapped problem after freeing first instance (CUDA single-instance constraint)
+    solver.reset(nullptr);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P_swap, q, &A, l, u, 2, 2, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("Symmetric Ruiz scaling: setup error on swapped problem", exitflag == 0);
+
+    OSQPFloat D_swap[2];
+    OSQPFloat c_swap = solver->work->scaling->c;
+    OSQPVectorf_to_raw(D_swap, solver->work->scaling->D);
+
+    OSQPFloat expected_D_swap[2] = { D_orig[1], D_orig[0] };
+    mu_assert("Symmetric Ruiz scaling: 1-step D depends on variable order",
+              vec_norm_inf_diff(D_swap, expected_D_swap, 2) < TESTS_TOL);
+    mu_assert("Symmetric Ruiz scaling: 1-step c depends on variable order",
+              c_absval(c_swap - c_orig) < TESTS_TOL);
+  }
+
+  SECTION("Default Ruiz scaling is invariant to variable permutation") {
+    osqp_set_default_settings(settings.get());
+    settings->device       = deviceNumber;
+    settings->scaling      = OSQP_SCALING;
+    settings->adaptive_rho = OSQP_ADAPTIVE_RHO_UPDATE_DISABLED;
+    settings->eps_abs      = (OSQPFloat)1e-5;
+    settings->eps_rel      = (OSQPFloat)1e-5;
+    settings->verbose      = 0;
+
+    exitflag = osqp_setup(&tmpSolver, &P, q, &A, l, u, 2, 2, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("Symmetric Ruiz scaling: setup error on original problem", exitflag == 0);
+
+    OSQPFloat D_orig[2];
+    OSQPFloat E_orig[2];
+    OSQPFloat c_orig = solver->work->scaling->c;
+    OSQPVectorf_to_raw(D_orig, solver->work->scaling->D);
+    OSQPVectorf_to_raw(E_orig, solver->work->scaling->E);
+
+    osqp_solve(solver.get());
+    mu_assert("Symmetric Ruiz scaling: original problem not solved",
+              solver->info->status_val == OSQP_SOLVED);
+
+    OSQPInt   iter_orig = solver->info->iter;
+    OSQPFloat x_orig[2] = { solver->solution->x[0], solver->solution->x[1] };
+    OSQPFloat x_ref[2]  = { (OSQPFloat)-1.0, (OSQPFloat)9.0 / (OSQPFloat)101.0 };
+    mu_assert("Symmetric Ruiz scaling: original primal solution inaccurate",
+              vec_norm_inf_diff(x_orig, x_ref, 2) < TESTS_TOL);
+
+    // Solve permuted problem after freeing first instance
+    solver.reset(nullptr);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P_swap, q, &A, l, u, 2, 2, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("Symmetric Ruiz scaling: setup error on swapped problem", exitflag == 0);
+
+    OSQPFloat D_swap[2];
+    OSQPFloat E_swap[2];
+    OSQPFloat c_swap = solver->work->scaling->c;
+    OSQPVectorf_to_raw(D_swap, solver->work->scaling->D);
+    OSQPVectorf_to_raw(E_swap, solver->work->scaling->E);
+
+    osqp_solve(solver.get());
+    mu_assert("Symmetric Ruiz scaling: swapped problem not solved",
+              solver->info->status_val == OSQP_SOLVED);
+
+    OSQPInt   iter_swap = solver->info->iter;
+    OSQPFloat x_swap[2] = { solver->solution->x[0], solver->solution->x[1] };
+
+    OSQPFloat expected_D_swap[2] = { D_orig[1], D_orig[0] };
+    OSQPFloat expected_E_swap[2] = { E_orig[1], E_orig[0] };
+    OSQPFloat expected_x_swap[2] = { x_ref[1], x_ref[0] };
+
+    mu_assert("Symmetric Ruiz scaling: multi-step D depends on variable order",
+              vec_norm_inf_diff(D_swap, expected_D_swap, 2) < TESTS_TOL);
+    mu_assert("Symmetric Ruiz scaling: multi-step E depends on variable order",
+              vec_norm_inf_diff(E_swap, expected_E_swap, 2) < TESTS_TOL);
+    mu_assert("Symmetric Ruiz scaling: multi-step c depends on variable order",
+              c_absval(c_swap - c_orig) < TESTS_TOL);
+    mu_assert("Symmetric Ruiz scaling: swapped primal solution inaccurate",
+              vec_norm_inf_diff(x_swap, expected_x_swap, 2) < TESTS_TOL);
+    mu_assert("Symmetric Ruiz scaling: iteration count depends on variable order",
+              iter_orig == iter_swap);
+  }
+}
