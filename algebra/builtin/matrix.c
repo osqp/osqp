@@ -193,7 +193,8 @@ void OSQPMatrix_Atxpy(const OSQPMatrix*  A,
 
 void OSQPMatrix_col_norm_inf(const OSQPMatrix*  M,
                                    OSQPVectorf* E) {
-   csc_col_norm_inf(M->csc, OSQPVectorf_data(E));
+   if(M->symmetry == NONE) csc_col_norm_inf(M->csc, OSQPVectorf_data(E));
+   else                    csc_row_norm_inf_sym_triu(M->csc, OSQPVectorf_data(E));
 }
 
 void OSQPMatrix_row_norm_inf(const OSQPMatrix*  M,
