@@ -262,7 +262,8 @@ void OSQPMatrix_col_norm_inf(const OSQPMatrix*  M,
                                    OSQPVectorf* E) {
   /* This operates on the assumption that the stored shadow csc matrix is the backing memory for
      the actual MKL matrix handle, which seems to be the case in all the testing done. */
-   csc_col_norm_inf(M->csc, OSQPVectorf_data(E));
+   if(M->symmetry == NONE) csc_col_norm_inf(M->csc, OSQPVectorf_data(E));
+   else                    csc_row_norm_inf_sym_triu(M->csc, OSQPVectorf_data(E));
 }
 
 void OSQPMatrix_row_norm_inf(const OSQPMatrix*  M,
