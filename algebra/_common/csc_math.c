@@ -211,6 +211,32 @@ void csc_Axpy(const OSQPCscMatrix* A,
     }}}
 }
 
+/* Compute one column dot product sum_{k=start}^{end-1} Ax[k] * x[Ai[k]]
+ * using 4-way unrolled register accumulation for columns with >= 4 nonzeros. */
+#define OSQP_CSC_COL_DOT(sum, Ax, Ai, x, k, end, end4, s0, s1, s2, s3) \
+  do {                                                                 \
+    if ((end) - (k) >= 4) {                                            \
+      (s0) = (Ax)[(k)]     * (x)[(Ai)[(k)]];                           \
+      (s1) = (Ax)[(k) + 1] * (x)[(Ai)[(k) + 1]];                       \
+      (s2) = (Ax)[(k) + 2] * (x)[(Ai)[(k) + 2]];                       \
+      (s3) = (Ax)[(k) + 3] * (x)[(Ai)[(k) + 3]];                       \
+      (k) += 4;                                                        \
+      (end4) = (end) - 3;                                              \
+      for (; (k) < (end4); (k) += 4) {                                 \
+        (s0) += (Ax)[(k)]     * (x)[(Ai)[(k)]];                        \
+        (s1) += (Ax)[(k) + 1] * (x)[(Ai)[(k) + 1]];                    \
+        (s2) += (Ax)[(k) + 2] * (x)[(Ai)[(k) + 2]];                    \
+        (s3) += (Ax)[(k) + 3] * (x)[(Ai)[(k) + 3]];                    \
+      }                                                                \
+      (sum) = ((s0) + (s1)) + ((s2) + (s3));                           \
+    } else {                                                           \
+      (sum) = (OSQPFloat)0.0;                                          \
+    }                                                                  \
+    for (; (k) < (end); (k)++) {                                       \
+      (sum) += (Ax)[(k)] * (x)[(Ai)[(k)]];                             \
+    }                                                                  \
+  } while (0)
+
 //y = alpha*A'*x + beta*y
 
 void csc_Atxpy(const OSQPCscMatrix* A,
@@ -218,41 +244,66 @@ void csc_Atxpy(const OSQPCscMatrix* A,
                      OSQPFloat*     y,
                      OSQPFloat      alpha,
                      OSQPFloat      beta) {
-  OSQPInt    j, k;
-  OSQPInt    An = A->n;
-  OSQPInt*   Ap = A->p;
-  OSQPInt*   Ai = A->i;
-  OSQPFloat* Ax = A->x;
+  OSQPInt          j, k, end, end4;
+  OSQPInt          An = A->n;
+  const OSQPInt*   Ap = A->p;
+  const OSQPInt*   Ai = A->i;
+  const OSQPFloat* Ax = A->x;
+  OSQPFloat        s0, s1, s2, s3, sum;
 
-  // first do the b*y part
-  if (beta == 0)        vec_set_scalar(y, 0.0, An);
-  else if (beta ==  1)  ; //do nothing
-  else if (beta == -1)  vec_negate(y, An);
-  else vec_mult_scalar(y,beta, An);
-
-  // if A is empty or alpha = 0
-  if (Ap[An] == 0 || alpha == 0.0) {
+  /* if A is empty or alpha == 0, only scale y by beta */
+  if (Ap[An] == 0 || alpha == (OSQPFloat)0.0) {
+    if (beta == (OSQPFloat)0.0)       vec_set_scalar(y, (OSQPFloat)0.0, An);
+    else if (beta == (OSQPFloat)1.0)  ; /* do nothing */
+    else if (beta == (OSQPFloat)-1.0) vec_negate(y, An);
+    else                              vec_mult_scalar(y, beta, An);
     return;
   }
 
-    if(alpha == -1){
-      for (j = 0; j < A->n; j++) {
-        for (k = Ap[j]; k < Ap[j + 1]; k++) {
-          y[j] -= Ax[k] * x[Ai[k]];
-    }}}
+  /* Fast path for y = A'*x (avoids separate zero-fill pass over y) */
+  if (beta == (OSQPFloat)0.0 && alpha == (OSQPFloat)1.0) {
+    for (j = 0; j < An; j++) {
+      k   = Ap[j];
+      end = Ap[j + 1];
+      OSQP_CSC_COL_DOT(sum, Ax, Ai, x, k, end, end4, s0, s1, s2, s3);
+      y[j] = sum;
+    }
+    return;
+  }
 
-    else if(alpha == +1){
-      for (j = 0; j < A->n; j++) {
-        for (k = Ap[j]; k < Ap[j + 1]; k++) {
-          y[j] += Ax[k] * x[Ai[k]];
-    }}}
+  /* first do the beta*y part */
+  if (beta == (OSQPFloat)0.0)       vec_set_scalar(y, (OSQPFloat)0.0, An);
+  else if (beta == (OSQPFloat)1.0)  ; /* do nothing */
+  else if (beta == (OSQPFloat)-1.0) vec_negate(y, An);
+  else                              vec_mult_scalar(y, beta, An);
 
-    else{
-      for (j = 0; j < A->n; j++) {
-        for (k = Ap[j]; k < Ap[j + 1]; k++) {
-          y[j] += alpha*Ax[k] * x[Ai[k]];
-    }}}
+  if (alpha == (OSQPFloat)-1.0) {
+    for (j = 0; j < An; j++) {
+      k   = Ap[j];
+      end = Ap[j + 1];
+      OSQP_CSC_COL_DOT(sum, Ax, Ai, x, k, end, end4, s0, s1, s2, s3);
+      y[j] -= sum;
+    }
+  }
+  else if (alpha == (OSQPFloat)1.0) {
+    for (j = 0; j < An; j++) {
+      k   = Ap[j];
+      end = Ap[j + 1];
+      OSQP_CSC_COL_DOT(sum, Ax, Ai, x, k, end, end4, s0, s1, s2, s3);
+      y[j] += sum;
+    }
+  }
+  else {
+    for (j = 0; j < An; j++) {
+      k   = Ap[j];
+      end = Ap[j + 1];
+      OSQP_CSC_COL_DOT(sum, Ax, Ai, x, k, end, end4, s0, s1, s2, s3);
+      y[j] += alpha * sum;
+    }
+  }
 }
+
+#undef OSQP_CSC_COL_DOT
 
 // 1/2 x'*P*x
 

@@ -147,3 +147,78 @@ TEST_CASE("Matrix-vector: Empty matrix multiplication", "[mat-vec][operation]") 
     "Linear algebra tests: error with no column matrix, matrix-transpose-vector multiplication",
     OSQPVectorf_norm_inf_diff(result.get(), ee.get()) < TESTS_TOL);
 }
+
+TEST_CASE("Matrix-vector: Atxpy alpha/beta and column-length sweep", "[mat-vec][operation]") {
+  // 18 columns with lengths 0..17 (covers empty columns, <4 scalar path, 4-way loop, and remainders 0..3)
+  const OSQPInt m = 25;
+  const OSQPInt n = 18;
+  const OSQPInt nnz = (n * (n - 1)) / 2;
+
+  OSQPInt   Ap[19];
+  OSQPInt   Ai[153];
+  OSQPFloat Ax[153];
+  OSQPFloat x_vals[25];
+  OSQPFloat y_init[18];
+  OSQPFloat y_ref[18];
+
+  OSQPInt pos = 0;
+  for (OSQPInt j = 0; j < n; j++) {
+    Ap[j] = pos;
+    for (OSQPInt t = 0; t < j; t++) {
+      Ai[pos] = (pos * 7 + 3) % m;
+      Ax[pos] = (OSQPFloat)(((pos * 13) % 29) - 14) * (OSQPFloat)0.375;
+      pos++;
+    }
+  }
+  Ap[n] = pos;
+
+  for (OSQPInt i = 0; i < m; i++) {
+    x_vals[i] = (OSQPFloat)((i % 9) - 4) * (OSQPFloat)0.5 + (OSQPFloat)0.25;
+  }
+  for (OSQPInt j = 0; j < n; j++) {
+    y_init[j] = (OSQPFloat)((j % 7) - 3) * (OSQPFloat)0.75;
+  }
+
+  OSQPCscMatrix A_csc;
+  A_csc.m = m;
+  A_csc.n = n;
+  A_csc.p = Ap;
+  A_csc.i = Ai;
+  A_csc.x = Ax;
+  A_csc.nzmax = nnz;
+  A_csc.nz = -1;
+  A_csc.owned = 0;
+
+  OSQPMatrix_ptr  A{OSQPMatrix_new_from_csc(&A_csc, 0)};
+  OSQPVectorf_ptr x{OSQPVectorf_new(x_vals, m)};
+
+  const OSQPFloat alphas[] = { (OSQPFloat)0.0, (OSQPFloat)1.0, (OSQPFloat)-1.0, (OSQPFloat)2.5 };
+  const OSQPFloat betas[]  = { (OSQPFloat)0.0, (OSQPFloat)1.0, (OSQPFloat)-1.0, (OSQPFloat)0.5 };
+
+  for (size_t ia = 0; ia < sizeof(alphas) / sizeof(alphas[0]); ia++) {
+    for (size_t ib = 0; ib < sizeof(betas) / sizeof(betas[0]); ib++) {
+      OSQPFloat alpha = alphas[ia];
+      OSQPFloat beta  = betas[ib];
+
+      for (OSQPInt j = 0; j < n; j++) {
+        double acc = (beta == (OSQPFloat)0.0) ? 0.0 : ((double)beta * (double)y_init[j]);
+        if (alpha != (OSQPFloat)0.0) {
+          double dot = 0.0;
+          for (OSQPInt k = Ap[j]; k < Ap[j + 1]; k++) {
+            dot += (double)Ax[k] * (double)x_vals[Ai[k]];
+          }
+          acc += (double)alpha * dot;
+        }
+        y_ref[j] = (OSQPFloat)acc;
+      }
+
+      OSQPVectorf_ptr ref{OSQPVectorf_new(y_ref, n)};
+      OSQPVectorf_ptr result{OSQPVectorf_new(y_init, n)};
+
+      OSQPMatrix_Atxpy(A.get(), x.get(), result.get(), alpha, beta);
+      mu_assert(
+        "Linear algebra tests: error in Atxpy alpha/beta and column-length sweep",
+        OSQPVectorf_norm_inf_diff(result.get(), ref.get()) < TESTS_TOL);
+    }
+  }
+}
