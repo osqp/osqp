@@ -991,3 +991,265 @@ TEST_CASE_METHOD(basic_qp_test_fixture, "Basic QP: Warm start", "[solve][qp][war
     mu_assert("Basic QP test warm start: Warm start error!", solver->info->iter == 1);
   }
 }
+
+TEST_CASE_METHOD(OSQPTestFixture, "Basic QP: CSC matrix validation", "[setup][qp][validation][csc]")
+{
+  OSQPInt n = 2;
+  OSQPInt m = 2;
+
+  OSQPFloat q[2] = { -1.0, -1.0 };
+  OSQPFloat l[2] = { -1.0, -1.0 };
+  OSQPFloat u[2] = {  1.0,  1.0 };
+
+  OSQPInt   A_p[3] = { 0, 2, 4 };
+  OSQPInt   A_i[4] = { 0, 1, 0, 1 };
+  OSQPFloat A_x[4] = { 1.0, 0.75, 0.5, 1.0 };
+
+  OSQPInt   P_p[3] = { 0, 1, 3 };
+  OSQPInt   P_i[3] = { 0, 0, 1 };
+  OSQPFloat P_x[3] = { 2.0, 0.25, 3.0 };
+
+  OSQPCscMatrix P;
+  OSQPCscMatrix A;
+  OSQPCscMatrix_set_data(&P, n, n, 3, P_x, P_i, P_p);
+  OSQPCscMatrix_set_data(&A, m, n, 4, A_x, A_i, A_p);
+
+  osqp_set_default_settings(settings.get());
+  settings->device       = deviceNumber;
+  settings->scaling      = 0;
+  settings->adaptive_rho = OSQP_ADAPTIVE_RHO_UPDATE_DISABLED;
+  settings->polishing    = 0;
+  settings->verbose      = 0;
+#ifdef OSQP_USE_FLOAT
+  settings->eps_abs      = (OSQPFloat)1e-4;
+  settings->eps_rel      = (OSQPFloat)1e-4;
+#else
+  settings->eps_abs      = 1e-8;
+  settings->eps_rel      = 1e-8;
+#endif
+  settings->max_iter     = 4000;
+
+  OSQPInt exitflag;
+  tmpSolver = OSQP_NULL;
+
+  SECTION( "Sorted upper-triangular P and A solve cleanly" ) {
+    exitflag = osqp_setup(&tmpSolver, &P, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: sorted P and A should succeed in setup",
+              exitflag == OSQP_NO_ERROR);
+
+    osqp_solve(solver.get());
+    mu_assert("CSC validation: sorted strictly convex QP should solve",
+              solver->info->status_val == OSQP_SOLVED);
+  }
+
+  SECTION( "Unsorted upper-triangular P is rejected" ) {
+    OSQPInt   P_unsorted_i[3] = { 0, 1, 0 };
+    OSQPFloat P_unsorted_x[3] = { 2.0, 3.0, 0.25 };
+    OSQPCscMatrix P_unsorted;
+    OSQPCscMatrix_set_data(&P_unsorted, n, n, 3, P_unsorted_x, P_unsorted_i, P_p);
+
+    exitflag = osqp_setup(&tmpSolver, &P_unsorted, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: unsorted P should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+  }
+
+  SECTION( "Duplicate off-diagonal row indices in P are rejected" ) {
+    OSQPInt   P_dup_p[3] = { 0, 1, 4 };
+    OSQPInt   P_dup_i[4] = { 0, 0, 0, 1 };
+    OSQPFloat P_dup_x[4] = { 2.0, 0.125, 0.125, 3.0 };
+    OSQPCscMatrix P_dup;
+    OSQPCscMatrix_set_data(&P_dup, n, n, 4, P_dup_x, P_dup_i, P_dup_p);
+
+    exitflag = osqp_setup(&tmpSolver, &P_dup, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: duplicate entries in P should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+  }
+
+  SECTION( "Duplicate diagonal row indices in P are rejected" ) {
+    OSQPInt   P_dup_i[3] = { 0, 1, 1 };
+    OSQPFloat P_dup_x[3] = { 2.0, 1.5, 1.5 };
+    OSQPCscMatrix P_dup;
+    OSQPCscMatrix_set_data(&P_dup, n, n, 3, P_dup_x, P_dup_i, P_p);
+
+    exitflag = osqp_setup(&tmpSolver, &P_dup, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: duplicate diagonal in P should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+  }
+
+  SECTION( "Unsorted row indices in A are rejected" ) {
+    OSQPInt   A_unsorted_i[4] = { 1, 0, 0, 1 };
+    OSQPFloat A_unsorted_x[4] = { 0.75, 1.0, 0.5, 1.0 };
+    OSQPCscMatrix A_unsorted;
+    OSQPCscMatrix_set_data(&A_unsorted, m, n, 4, A_unsorted_x, A_unsorted_i, A_p);
+
+    exitflag = osqp_setup(&tmpSolver, &P, q, &A_unsorted, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: unsorted A should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+  }
+
+  SECTION( "Duplicate row indices in A are rejected" ) {
+    OSQPInt   A_dup_p[3] = { 0, 3, 5 };
+    OSQPInt   A_dup_i[5] = { 0, 0, 1, 0, 1 };
+    OSQPFloat A_dup_x[5] = { 0.5, 0.5, 0.75, 0.5, 1.0 };
+    OSQPCscMatrix A_dup;
+    OSQPCscMatrix_set_data(&A_dup, m, n, 5, A_dup_x, A_dup_i, A_dup_p);
+
+    exitflag = osqp_setup(&tmpSolver, &P, q, &A_dup, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: duplicate entries in A should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+  }
+
+  SECTION( "Out-of-bounds row indices in P and A are rejected" ) {
+    OSQPInt P_neg_i[3] = { -1, 0, 1 };
+    OSQPCscMatrix P_bad;
+    OSQPCscMatrix_set_data(&P_bad, n, n, 3, P_x, P_neg_i, P_p);
+
+    exitflag = osqp_setup(&tmpSolver, &P_bad, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: negative row index in P should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    OSQPInt A_neg_i[4] = { -1, 1, 0, 1 };
+    OSQPCscMatrix A_bad;
+    OSQPCscMatrix_set_data(&A_bad, m, n, 4, A_x, A_neg_i, A_p);
+
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P, q, &A_bad, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: negative row index in A should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    OSQPInt A_oob_i[4] = { 0, 2, 0, 1 };
+    OSQPCscMatrix_set_data(&A_bad, m, n, 4, A_x, A_oob_i, A_p);
+
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P, q, &A_bad, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: row index >= m in A should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+  }
+
+  SECTION( "Malformed column pointers and null buffers are rejected" ) {
+    OSQPCscMatrix bad;
+
+    // Null p array
+    OSQPCscMatrix_set_data(&bad, n, n, 3, P_x, P_i, OSQP_NULL);
+    exitflag = osqp_setup(&tmpSolver, &bad, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: null P->p should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    OSQPCscMatrix_set_data(&bad, m, n, 4, A_x, A_i, OSQP_NULL);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P, q, &bad, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: null A->p should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    // Non-zero p[0]
+    OSQPInt bad_p0[3] = { 1, 1, 3 };
+    OSQPCscMatrix_set_data(&bad, n, n, 3, P_x, P_i, bad_p0);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &bad, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: P->p[0] != 0 should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    OSQPInt bad_Ap0[3] = { 1, 2, 4 };
+    OSQPCscMatrix_set_data(&bad, m, n, 4, A_x, A_i, bad_Ap0);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P, q, &bad, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: A->p[0] != 0 should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    // Decreasing column pointers
+    OSQPInt bad_dec_p[3] = { 0, 2, 1 };
+    OSQPCscMatrix_set_data(&bad, n, n, 3, P_x, P_i, bad_dec_p);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &bad, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: decreasing P->p should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    OSQPCscMatrix_set_data(&bad, m, n, 4, A_x, A_i, bad_dec_p);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P, q, &bad, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: decreasing A->p should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    // Non-empty matrix with null i or x
+    OSQPCscMatrix_set_data(&bad, n, n, 3, P_x, OSQP_NULL, P_p);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &bad, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: null P->i with nnz > 0 should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    OSQPCscMatrix_set_data(&bad, n, n, 3, OSQP_NULL, P_i, P_p);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &bad, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: null P->x with nnz > 0 should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    OSQPCscMatrix_set_data(&bad, m, n, 4, A_x, OSQP_NULL, A_p);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P, q, &bad, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: null A->i with nnz > 0 should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+
+    OSQPCscMatrix_set_data(&bad, m, n, 4, OSQP_NULL, A_i, A_p);
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P, q, &bad, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: null A->x with nnz > 0 should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+  }
+
+  SECTION( "Empty zero-nnz CSC matrices with null i and x remain valid" ) {
+    OSQPInt zero_p[3] = { 0, 0, 0 };
+    OSQPCscMatrix P_zero;
+    OSQPCscMatrix_set_data(&P_zero, n, n, 0, OSQP_NULL, OSQP_NULL, zero_p);
+
+    exitflag = osqp_setup(&tmpSolver, &P_zero, q, &A, l, u, m, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: zero-nnz P with null i/x should succeed",
+              exitflag == OSQP_NO_ERROR);
+
+    // Free first solver before creating the next one (CUDA single-instance constraint)
+    solver.reset(nullptr);
+
+    OSQPCscMatrix A_empty;
+    OSQPCscMatrix_set_data(&A_empty, 0, n, 0, OSQP_NULL, OSQP_NULL, zero_p);
+
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P, q, &A_empty, OSQP_NULL, OSQP_NULL, 0, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: 0-row unconstrained A with null i/x should succeed",
+              exitflag == OSQP_NO_ERROR);
+
+    solver.reset(nullptr);
+
+    // 0-row A claiming nnz > 0 must still be rejected
+    OSQPInt   A_nonempty_p[3] = { 0, 1, 1 };
+    OSQPInt   A_nonempty_i[1] = { 0 };
+    OSQPFloat A_nonempty_x[1] = { 1.0 };
+    OSQPCscMatrix A_bad_empty;
+    OSQPCscMatrix_set_data(&A_bad_empty, 0, n, 1, A_nonempty_x, A_nonempty_i, A_nonempty_p);
+
+    tmpSolver = OSQP_NULL;
+    exitflag = osqp_setup(&tmpSolver, &P, q, &A_bad_empty, OSQP_NULL, OSQP_NULL, 0, n, settings.get());
+    solver.reset(tmpSolver);
+    mu_assert("CSC validation: 0-row A with nnz > 0 should fail data validation",
+              exitflag == OSQP_DATA_VALIDATION_ERROR);
+  }
+}

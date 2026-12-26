@@ -947,6 +947,82 @@ OSQPInt check_termination(OSQPSolver* solver,
 
 #ifndef OSQP_EMBEDDED_MODE
 
+static OSQPInt validate_csc_matrix(const OSQPCscMatrix* M,
+                                   OSQPInt              is_triu,
+                                   const char*          name) {
+  OSQPInt j, ptr, col_start, col_end, row, prev_row;
+
+  OSQP_UnusedVar(name);
+
+  if (!M->p) {
+    c_eprint("Missing column pointer array in matrix %s", name);
+    return 1;
+  }
+
+  if (M->p[0] != 0) {
+    c_eprint("Column pointers in matrix %s must start at 0", name);
+    return 1;
+  }
+
+  for (j = 0; j < M->n; j++) {
+    if (M->p[j] > M->p[j + 1]) {
+      c_eprint("Column pointers in matrix %s must be non-decreasing", name);
+      return 1;
+    }
+  }
+
+  if (M->p[M->n] == 0) {
+    return 0;
+  }
+
+  if (!M->i) {
+    c_eprint("Missing row index array in matrix %s", name);
+    return 1;
+  }
+
+  if (!M->x) {
+    c_eprint("Missing value array in matrix %s", name);
+    return 1;
+  }
+
+  for (j = 0; j < M->n; j++) {
+    col_start = M->p[j];
+    col_end   = M->p[j + 1];
+    prev_row  = -1;
+
+    for (ptr = col_start; ptr < col_end; ptr++) {
+      row = M->i[ptr];
+
+      if ((row < 0) || (row >= M->m)) {
+        c_eprint("Row index out of bounds in matrix %s at column %" OSQP_INT_FMT,
+                 name, j);
+        return 1;
+      }
+
+      if (is_triu && (row > j)) {
+        c_eprint("%s is not upper triangular", name);
+        return 1;
+      }
+
+      if (row < prev_row) {
+        c_eprint("Row indices in matrix %s must be sorted in ascending order within each column",
+                 name);
+        return 1;
+      }
+
+      if (row == prev_row) {
+        c_eprint("Duplicate row index in matrix %s at column %" OSQP_INT_FMT,
+                 name, j);
+        return 1;
+      }
+
+      prev_row = row;
+    }
+  }
+
+  return 0;
+}
+
 OSQPInt validate_data(const OSQPCscMatrix* P,
                       const OSQPFloat*     q,
                       const OSQPCscMatrix* A,
@@ -954,7 +1030,7 @@ OSQPInt validate_data(const OSQPCscMatrix* P,
                       const OSQPFloat*     u,
                             OSQPInt        m,
                             OSQPInt        n) {
-  OSQPInt j, ptr;
+  OSQPInt j;
 
   if (!P) {
     c_eprint("Missing quadratic cost matrix P");
@@ -989,18 +1065,17 @@ OSQPInt validate_data(const OSQPCscMatrix* P,
     return 1;
   }
 
-  for (j = 0; j < n; j++) { // COLUMN
-    for (ptr = P->p[j]; ptr < P->p[j + 1]; ptr++) {
-      if (P->i[ptr] > j) {  // if ROW > COLUMN
-        c_eprint("P is not upper triangular");
-        return 1;
-      }
-    }
+  if (validate_csc_matrix(P, 1, "P")) {
+    return 1;
   }
 
   // Matrix A
   if ((A->m != m) || (A->n != n)) {
     c_eprint("A does not have dimension %i x %i", (int)m, (int)n);
+    return 1;
+  }
+
+  if (validate_csc_matrix(A, 0, "A")) {
     return 1;
   }
 
