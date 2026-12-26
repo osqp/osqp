@@ -992,7 +992,7 @@ TEST_CASE_METHOD(basic_qp_test_fixture, "Basic QP: Warm start", "[solve][qp][war
   }
 }
 
-TEST_CASE("Basic QP: CSC matrix validation", "[setup][qp][validation][csc]")
+TEST_CASE_METHOD(OSQPTestFixture, "Basic QP: CSC matrix validation", "[setup][qp][validation][csc]")
 {
   OSQPInt n = 2;
   OSQPInt m = 2;
@@ -1014,23 +1014,23 @@ TEST_CASE("Basic QP: CSC matrix validation", "[setup][qp][validation][csc]")
   OSQPCscMatrix_set_data(&P, n, n, 3, P_x, P_i, P_p);
   OSQPCscMatrix_set_data(&A, m, n, 4, A_x, A_i, A_p);
 
-  OSQPSettings_ptr settings{OSQPSettings_new()};
+  osqp_set_default_settings(settings.get());
+  settings->device       = deviceNumber;
   settings->scaling      = 0;
   settings->adaptive_rho = OSQP_ADAPTIVE_RHO_UPDATE_DISABLED;
   settings->polishing    = 0;
   settings->verbose      = 0;
 #ifdef OSQP_USE_FLOAT
-  settings->eps_abs      = 1e-4;
-  settings->eps_rel      = 1e-4;
+  settings->eps_abs      = (OSQPFloat)1e-4;
+  settings->eps_rel      = (OSQPFloat)1e-4;
 #else
   settings->eps_abs      = 1e-8;
   settings->eps_rel      = 1e-8;
 #endif
   settings->max_iter     = 4000;
 
-  OSQPSolver*    tmpSolver = OSQP_NULL;
-  OSQPSolver_ptr solver;
-  OSQPInt        exitflag;
+  OSQPInt exitflag;
+  tmpSolver = OSQP_NULL;
 
   SECTION( "Sorted upper-triangular P and A solve cleanly" ) {
     exitflag = osqp_setup(&tmpSolver, &P, q, &A, l, u, m, n, settings.get());
@@ -1225,6 +1225,9 @@ TEST_CASE("Basic QP: CSC matrix validation", "[setup][qp][validation][csc]")
     mu_assert("CSC validation: zero-nnz P with null i/x should succeed",
               exitflag == OSQP_NO_ERROR);
 
+    // Free first solver before creating the next one (CUDA single-instance constraint)
+    solver.reset(nullptr);
+
     OSQPCscMatrix A_empty;
     OSQPCscMatrix_set_data(&A_empty, 0, n, 0, OSQP_NULL, OSQP_NULL, zero_p);
 
@@ -1233,6 +1236,8 @@ TEST_CASE("Basic QP: CSC matrix validation", "[setup][qp][validation][csc]")
     solver.reset(tmpSolver);
     mu_assert("CSC validation: 0-row unconstrained A with null i/x should succeed",
               exitflag == OSQP_NO_ERROR);
+
+    solver.reset(nullptr);
 
     // 0-row A claiming nnz > 0 must still be rejected
     OSQPInt   A_nonempty_p[3] = { 0, 1, 1 };
