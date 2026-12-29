@@ -249,7 +249,7 @@ The most basic used datatypes are
 Matrices
 ^^^^^^^^
 
-The matrices are defined in `Compressed Sparse Column (CSC) format <https://people.sc.fsu.edu/~jburkardt/data/cc/cc.html>`_ using zero-based indexing, using the :c:struct:`OSQPCscMatrix` datatype.
+The matrices are defined in `Compressed Sparse Column (CSC) format <https://people.sc.fsu.edu/~jburkardt/data/cc/cc.html>`_ using zero-based indexing, using the :c:struct:`OSQPCscMatrix` datatype. Column pointers must start at 0 and be non-decreasing, and row indices within each column must be sorted in ascending order with no duplicate entries.
 
 .. doxygenstruct:: OSQPCscMatrix
    :members:
