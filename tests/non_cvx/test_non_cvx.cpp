@@ -54,6 +54,7 @@ TEST_CASE_METHOD(non_cvx_test_fixture, "Nonconvex: Solve", "[nonconvex],[solve]"
   // Test-specific solver settings
   settings->adaptive_rho = OSQP_ADAPTIVE_RHO_UPDATE_DISABLED;
   settings->sigma = sols_data->sigma_new;
+  settings->max_iter = OSQP_MAX_ITER;
 
   // Setup workspace
   exitflag = osqp_setup(&tmpSolver, data->P, data->q,
