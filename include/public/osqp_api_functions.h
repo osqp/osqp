@@ -254,9 +254,9 @@ OSQP_API void osqp_get_dimensions(OSQPSolver* solver,
  * during code generation
  *
  * @param  solverp   Solver pointer
- * @param  P         Problem data (upper triangular part of quadratic cost term, csc format)
+ * @param  P         Problem data (upper triangular part of quadratic cost term, csc format with sorted, unique row indices per column)
  * @param  q         Problem data (linear cost term)
- * @param  A         Problem data (constraint matrix, csc format)
+ * @param  A         Problem data (constraint matrix, csc format with sorted, unique row indices per column)
  * @param  l         Problem data (constraint lower bound)
  * @param  u         Problem data (constraint upper bound)
  * @param  m         Problem data (number of constraints)

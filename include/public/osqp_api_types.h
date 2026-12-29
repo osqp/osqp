@@ -33,6 +33,9 @@ typedef float OSQPFloat;  /* for numerical values  */
  *  Matrix in compressed-column form.
  *  The structure is used internally to store matrices in the triplet form as well,
  *  but the API requires that the matrices are in the CSC format.
+ *  Column pointers must start at 0 and be non-decreasing, and row indices
+ *  within each column must be strictly increasing (sorted in ascending order
+ *  with no duplicate entries).
  */
 typedef struct {
   OSQPInt    m;     ///< number of rows
